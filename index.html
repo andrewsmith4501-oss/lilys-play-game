@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lily's Play Game</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lily's Game">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffe3f1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  @font-face { font-family: 'Baloo 2'; font-weight: 600; font-display: swap; src: url(fonts/baloo2-600.woff2) format('woff2'); }
+  @font-face { font-family: 'Baloo 2'; font-weight: 800; font-display: swap; src: url(fonts/baloo2-800.woff2) format('woff2'); }
+</style>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  html, body { margin: 0; width: 100%; height: 100%; background: #ffe3f1; font-family: 'Baloo 2', system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; touch-action: none; position: fixed; inset: 0; }
+  #wrap { position: relative; width: 100%; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+          padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  h1 { margin: 0; font-size: clamp(24px, 5vw, 48px); line-height: 1.1; color: #d6337a; text-shadow: 3px 3px 0 #fff; letter-spacing: 1px; text-align: center; }
+  #stage { position: relative; width: min(100%, 960px, calc((100dvh - 260px) * 16 / 9)); min-width: min(100%, 300px); aspect-ratio: 16 / 9; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 22px; box-shadow: 0 8px 0 #f3a6c8, 0 12px 30px rgba(214,51,122,.25); background: #9be3ff; touch-action: none; }
+  #hint { margin: 0; color: #a8346a; font-size: clamp(14px, 2.4vw, 20px); text-align: center; }
+  #pad { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: min(100%, 960px); }
+  .grp { display: flex; gap: 12px; }
+  .btn { border: none; border-radius: 28px; font-family: inherit; font-weight: 800; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.2); cursor: pointer; touch-action: none; display: flex; align-items: center; justify-content: center; line-height: 1; }
+  .btn:active, .btn.down { transform: translateY(5px) scale(.97); box-shadow: 0 1px 0 rgba(0,0,0,.2); filter: brightness(1.1); }
+  .ctl { height: clamp(90px, 22vw, 130px); font-size: clamp(24px, 6vw, 36px); }
+  .left { background: #8b7cf6; width: clamp(64px, 16vw, 96px); font-size: clamp(22px, 5vw, 30px); opacity: .9; }
+  .right { background: #ff8a3d; width: clamp(120px, 32vw, 190px); }
+  .jump { background: #2fbf71; width: clamp(130px, 36vw, 210px); border-radius: 50px; }
+  .btn small { display: block; font-size: .55em; margin-top: 2px; }
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+  .card { pointer-events: auto; background: #fff; border-radius: 28px; padding: 24px 32px; margin: 16px; text-align: center; box-shadow: 0 10px 0 #f3a6c8, 0 20px 40px rgba(0,0,0,.15); animation: pop .4s cubic-bezier(.3,1.6,.5,1); }
+  .card h2 { margin: 0; font-size: clamp(34px, 9vw, 64px); color: #d6337a; line-height: 1.1; }
+  .card p { margin: 6px 0 16px; font-size: clamp(18px, 4.5vw, 24px); color: #7a4a63; }
+  .card .btn { font-size: clamp(26px, 7vw, 34px); padding: 18px 40px; margin: 0 auto; }
+  .card .tip { font-size: clamp(14px, 3.6vw, 18px); margin: 14px 0 0; }
+  .turn { display: none; font-size: .85em; }
+  @media (hover: none) and (orientation: portrait) { .turn { display: inline; } }
+  #menuBtn { position: absolute; top: 10px; right: 10px; width: 52px; height: 52px; border: none; border-radius: 16px; background: rgba(255,255,255,.85);
+             color: #d6337a; font-size: 26px; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,.15); cursor: pointer; touch-action: none; z-index: 2; }
+  #menuBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.15); }
+  .choices { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+  .card .btn.sel { outline: 5px solid #ffd23f; outline-offset: 3px; }
+  @media (hover: none) { .keys { display: none; } }
+  @media (hover: hover) { .touch { display: none; } }
+  /* Phone held sideways: game fills the screen, buttons float in the corners */
+  @media (max-height: 520px) and (orientation: landscape) {
+    h1, #hint { display: none; }
+    #wrap { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+    /* buttons sit beside the game (not on top of it), so Lily is never hidden under a thumb */
+    #wrap { --side: clamp(84px, 13vw, 124px); }
+    #stage { width: min(calc(100% - 2 * var(--side) - 20px), calc(100dvh * 16 / 9 - 10px)); }
+    #pad { position: absolute; inset: 0; width: 100%; pointer-events: none; align-items: flex-end;
+           padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+    #pad .grp { flex-direction: column; gap: 10px; }
+    #pad .btn { pointer-events: auto; width: var(--side); }
+    .left { height: clamp(56px, 22vh, 84px); }
+    .right { height: clamp(90px, 42vh, 160px); }
+    .jump { height: clamp(150px, 72vh, 240px); }
+    .card { padding: 14px 22px; margin: 8px; } .card h2 { font-size: 34px; } .card p { margin: 2px 0 10px; font-size: 17px; }
+    .choices { flex-direction: row; justify-content: center; } .card .btn { font-size: 22px; padding: 12px 20px; } .card .tip { margin-top: 8px; }
+  }
+  .card .btn { background: #d6337a; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>🌸 Lily's Play Game 🌸</h1>
+  <div id="stage"><canvas id="c" width="960" height="540"></canvas><button id="menuBtn" aria-label="Menu">☰</button></div>
+  <p id="hint"><span class="keys">Run with ← → &nbsp;·&nbsp; Jump with Space or ↑ &nbsp;·&nbsp; 🎮 Controller works too (Start = menu) &nbsp;·&nbsp; Esc = menu &nbsp;·&nbsp; </span><span id="goalHint">Reach the flag to win!</span><span class="turn"><br>📱 Turn the phone sideways for a bigger game!</span></p>
+  <div id="pad">
+    <div class="grp">
+      <button class="btn ctl left" id="bL" aria-label="Back">◀</button>
+      <button class="btn ctl right" id="bR" aria-label="Run"><span>▶<small>RUN</small></span></button>
+    </div>
+    <button class="btn ctl jump" id="bJ" aria-label="Jump"><span>⬆<small>JUMP</small></span></button>
+  </div>
+  <div id="overlay">
+    <div class="card" id="startCard">
+      <h2 id="menuTitle">Ready, Lily?</h2>
+      <p id="menuText">Pick a level!</p>
+      <div class="choices">
+        <button class="btn" id="resumeBtn" style="background:#d6337a;display:none">▶ Keep Playing</button>
+        <button class="btn" data-level="0" style="background:#ff8a3d">☀️ Sunny Day</button>
+        <button class="btn" data-level="1" style="background:#1f7a3f">🎄 Christmas Eve</button>
+      </div>
+      <p class="tip touch">Hold <b style="color:#ff8a3d">RUN</b> and tap <b style="color:#2fbf71">JUMP</b>!</p>
+      <p class="tip keys">🎮 D-pad to choose · A to pick · <b>Start</b> opens this menu anytime</p>
+    </div>
+    <div class="card hidden" id="winCard">
+      <h2 id="winTitle">🎉 You Win! 🎉</h2>
+      <p id="winText">Great running and jumping, Lily!</p>
+      <div class="choices">
+        <button class="btn" id="nextBtn" style="background:#1f7a3f">Next: 🎄 Christmas Eve</button>
+        <button class="btn" id="againBtn" style="background:#d6337a">Play Again</button>
+        <button class="btn" id="otherBtn" style="background:#ff8a3d">☀️ Sunny Day</button>
+      </div>
+      <p class="tip keys">🎮 Press <b>Start</b> to pick a level</p>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const W = 960, H = 540, GROUND = 450;
+  let level = 0, LEVEL_END = 3000, levelToast = 0;
+
+  const keys = { left: false, right: false, jump: false };
+  let state = 'start';
+  let cam = 0, t = 0, stars = 0;
+  let confetti = [];
+  let audio = null;
+  let jumpBuffer = 0, coyote = 0; // forgiving jump timing
+
+  // --- game controller (Xbox, PlayStation, Switch Pro, etc.) ---
+  const pad = { left: false, right: false, up: false, down: false, jump: false, start: false, connected: false };
+  let padPrevJump = false, padPrevStart = false, padPrevL = false, padPrevR = false, padPrevU = false, padPrevD = false, padToast = 0;
+  let padBlockJump = false; // after picking with A, ignore A until it's let go (so Lily doesn't hop right away)
+  function pollPad() {
+    let gps = [];
+    try { gps = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { gps = []; }
+    const gp = gps.find(g => g && g.connected);
+    const wasConnected = pad.connected;
+    pad.connected = !!gp;
+    if (pad.connected && !wasConnected) { padToast = 180; beep(880, .12, 'triangle'); }
+    if (!gp) { pad.left = pad.right = pad.up = pad.down = pad.jump = pad.start = false; return; }
+    const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5));
+    const ax = gp.axes[0] || 0;
+    pad.left = b(14) || ax < -.35;               // d-pad left or stick left
+    pad.right = b(15) || ax > .35;               // d-pad right or stick right
+    pad.jump = b(0) || b(1) || b(2) || b(3) || b(12); // any face button, or d-pad up
+    pad.start = b(9) || b(8);                    // Start / Options (or Select)
+    const ay = gp.axes[1] || 0;
+    pad.up = b(12) || ay < -.5; pad.down = b(13) || ay > .5;
+    const aBtn = b(0) || b(1) || b(2) || b(3);   // A (and the other face buttons, for little hands)
+    if (!pad.jump) padBlockJump = false;
+
+    const startTap = pad.start && !padPrevStart, aTap = aBtn && !padPrevJump;
+    const lTap = pad.left && !padPrevL, rTap = pad.right && !padPrevR, uTap = pad.up && !padPrevU, dTap = pad.down && !padPrevD;
+    padPrevJump = aBtn; padPrevStart = pad.start; padPrevL = pad.left; padPrevR = pad.right; padPrevU = pad.up; padPrevD = pad.down;
+
+    if (startTap) { toggleMenu(); return; }
+    if (state === 'play') { if ((aTap || (uTap && !padBlockJump)) && !padBlockJump) jumpBuffer = 10; }
+    else {
+      if (lTap || uTap) menuMove(-1); else if (rTap || dTap) menuMove(1);
+      else if (aTap) { padBlockJump = true; menuPick(); } // only works once a card is showing
+    }
+  }
+  addEventListener('gamepadconnected', () => {});
+
+  const player = { x: 80, y: GROUND, vx: 0, vy: 0, w: 44, h: 60, onGround: true, face: 1, bump: 0 };
+
+  // Obstacles to jump over, and stars to collect
+  const LEVELS = [
+    { name: 'Sunny Day', end: 3000, camEnd: 3200, goal: '🏁', toast: 'Run to the flag! 🏁', obstacles: [
+    { x: 450, w: 60, h: 46, kind: 'bush' },
+    { x: 800, w: 50, h: 38, kind: 'rock' },
+    { x: 1150, w: 70, h: 54, kind: 'bush' },
+    { x: 1500, w: 50, h: 40, kind: 'rock' },
+    { x: 1820, w: 64, h: 50, kind: 'bush' },
+    { x: 2150, w: 54, h: 44, kind: 'rock' },
+    { x: 2480, w: 72, h: 56, kind: 'bush' },
+    ] },
+    { name: 'Christmas Eve', end: 2925, camEnd: 3330, goal: '🛏️', toast: 'Run home and hop into bed! 🛏️', obstacles: [
+      { x: 430, w: 44, h: 80, kind: 'snowman' },
+      { x: 780, w: 52, h: 44, kind: 'present', c: '#2a9df4' },
+      { x: 1420, w: 48, h: 42, kind: 'present', c: '#9b5de5' },
+      { x: 1960, w: 58, h: 50, kind: 'present', c: '#e63946' },
+      { x: 2420, w: 60, h: 40, kind: 'blocks' },
+      { x: 2700, w: 56, h: 48, kind: 'toybox' },
+    ] },
+  ];
+  let obstacles = LEVELS[0].obstacles;
+  let starList = [];
+  function makeStars() {
+    starList = obstacles.map(o => ({ x: o.x + o.w / 2, y: GROUND - o.h - 90, got: false }));
+  }
+
+  const clouds = Array.from({ length: 9 }, (_, i) => ({ x: i * 420 + Math.random() * 200, y: 50 + Math.random() * 110, s: .7 + Math.random() * .6 }));
+  const flowers = Array.from({ length: 60 }, (_, i) => ({ x: i * 55 + Math.random() * 40, c: ['#ff6fa8', '#ffd23f', '#b98cff', '#ff9f5a'][i % 4] }));
+
+  function reset() {
+    obstacles = LEVELS[level].obstacles; LEVEL_END = LEVELS[level].end; levelToast = 200;
+    Object.assign(player, { x: 80, y: GROUND, vx: 0, vy: 0, onGround: true, face: 1, bump: 0, sleep: false });
+    santa.on = false;
+    keys.left = keys.right = keys.jump = false; jumpBuffer = 0; coyote = 0;
+    document.querySelectorAll('.btn.down').forEach(b => b.classList.remove('down'));
+    cam = 0; stars = 0; confetti = []; makeStars();
+  }
+
+  // --- tiny sounds ---
+  function beep(freq, dur, type = 'sine', vol = .15) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur);
+      o.connect(g).connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + dur);
+    } catch (e) {}
+  }
+  const sJump = () => { beep(520, .15, 'triangle'); setTimeout(() => beep(780, .12, 'triangle'), 60); };
+  const sStar = () => { beep(990, .1, 'sine'); setTimeout(() => beep(1320, .15, 'sine'), 80); };
+  const sBump = () => beep(180, .15, 'square', .08);
+  const sWin = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .18), i * 140));
+
+  // --- input ---
+  const kmap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump' };
+  addEventListener('keydown', e => {
+    const k = kmap[e.code];
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); toggleMenu(); return; }
+    if (state !== 'play') {
+      if (k || e.code === 'Enter' || e.code === 'ArrowDown') e.preventDefault();
+      if (k === 'left' || e.code === 'ArrowUp' || e.code === 'KeyW') menuMove(-1);
+      else if (k === 'right' || e.code === 'ArrowDown' || e.code === 'KeyS') menuMove(1);
+      else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) menuPick();
+      return;
+    }
+    if (!k) return;
+    e.preventDefault();
+    if (k === 'jump' && !keys.jump) jumpBuffer = 10;
+    keys[k] = true;
+  });
+  addEventListener('keyup', e => { const k = kmap[e.code]; if (k) keys[k] = false; });
+  // Touch buttons: each finger "sticks" to its button until lifted, so little thumbs
+  // that slide around don't accidentally let go. Works with two fingers at once.
+  function hold(id, k) {
+    const el = document.getElementById(id);
+    const on = e => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      if (state !== 'play') return;
+      keys[k] = true; el.classList.add('down');
+      if (k === 'jump') jumpBuffer = 10;
+    };
+    const off = e => { e.preventDefault(); keys[k] = false; el.classList.remove('down'); };
+    el.addEventListener('pointerdown', on);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, off));
+  }
+  hold('bL', 'left'); hold('bR', 'right'); hold('bJ', 'jump');
+  // Tapping the game picture also jumps
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') jumpBuffer = 10; });
+  // Stop long-press menus, pinch zoom and double-tap zoom on phones
+  ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+  const startCard = document.getElementById('startCard'), winCard = document.getElementById('winCard');
+  const $ = id => document.getElementById(id);
+  function start(lv) {
+    if (typeof lv === 'number') level = lv;
+    reset(); state = 'play';
+    $('goalHint').textContent = level === 1 ? 'Run home and hop into bed! 🛏️' : 'Reach the flag to win!';
+    startCard.classList.add('hidden'); winCard.classList.add('hidden');
+    document.querySelectorAll('.card .btn').forEach(b => b.blur());
+    pausedFromPlay = false;
+    beep(660, .1, 'triangle');
+  }
+
+  // --- Level menu (Start button / Esc / ☰) ---
+  let pausedFromPlay = false;
+  function openMenu() {
+    pausedFromPlay = state === 'play';
+    state = 'menu';
+    keys.left = keys.right = keys.jump = false;
+    document.querySelectorAll('.btn.down').forEach(b => b.classList.remove('down'));
+    winCard.classList.add('hidden');
+    $('menuTitle').textContent = pausedFromPlay ? '⏸ Paused' : '🎮 Level Menu';
+    $('menuText').textContent = pausedFromPlay ? 'Keep playing, or pick a level!' : 'Pick a level!';
+    $('resumeBtn').style.display = pausedFromPlay ? '' : 'none';
+    startCard.classList.remove('hidden');
+    sel = pausedFromPlay ? 0 : level; showSel();
+    beep(500, .08, 'triangle'); setTimeout(() => beep(700, .08, 'triangle'), 70);
+  }
+  function resume() {
+    if (!pausedFromPlay) return;
+    state = 'play'; pausedFromPlay = false;
+    startCard.classList.add('hidden');
+    beep(700, .08, 'triangle');
+  }
+  function toggleMenu() {
+    if (state === 'menu' && pausedFromPlay) resume();
+    else if (state === 'start' || state === 'menu') menuPick(); // menu already open: Start picks the highlighted choice
+    else openMenu();
+  }
+  $('resumeBtn').onclick = resume;
+  $('menuBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleMenuTouch(); });
+  function toggleMenuTouch() { if (state === 'menu' && pausedFromPlay) resume(); else if (state !== 'start' && state !== 'menu') openMenu(); }
+  startCard.querySelectorAll('[data-level]').forEach(b => b.onclick = () => start(+b.dataset.level));
+  $('nextBtn').onclick = () => start(1);
+  $('againBtn').onclick = () => start(level);
+  $('otherBtn').onclick = () => start(0);
+
+  // Pick buttons on the cards with arrows / d-pad
+  let sel = 0;
+  function cardBtns() {
+    const c = !startCard.classList.contains('hidden') ? startCard : (!winCard.classList.contains('hidden') ? winCard : null);
+    return c ? [...c.querySelectorAll('.btn')].filter(b => b.style.display !== 'none') : [];
+  }
+  function showSel() {
+    document.querySelectorAll('.card .btn').forEach(b => b.classList.remove('sel'));
+    const bs = cardBtns(); if (bs.length) bs[Math.min(sel, bs.length - 1)].classList.add('sel');
+  }
+  function menuMove(d) { const bs = cardBtns(); if (!bs.length) return; sel = (Math.min(sel, bs.length - 1) + d + bs.length) % bs.length; showSel(); beep(600, .06, 'triangle'); }
+  function menuPick() { const bs = cardBtns(); if (bs.length) bs[Math.min(sel, bs.length - 1)].click(); }
+  showSel();
+
+  // "Jingle Bells" (traditional, 1857)
+  function jingle() {
+    const E = 659, G = 784, C = 523, D = 587;
+    [[E,0],[E,220],[E,440],[E,880],[E,1100],[E,1320],[E,1760],[G,1980],[C,2200],[D,2420],[E,2640]]
+      .forEach(([f, ms]) => setTimeout(() => { beep(f, .3, 'triangle', .16); beep(f * 2, .15, 'sine', .04); }, ms));
+  }
+
+  function win() {
+    state = 'won';
+    keys.left = keys.right = keys.jump = false;
+    const xmas = level === 1;
+    if (xmas) {
+      // Lily hops into bed... and Santa flies past the window!
+      player.sleep = true;
+      santa.x = -280; santa.y = 235; santa.v = 3.2; santa.on = true;
+      jingle();
+    } else sWin();
+    const cols = xmas ? ['#ffffff', '#ffd23f', '#e63946', '#5be37a'] : ['#ff6fa8', '#ffd23f', '#6dd3ff', '#8bff9e', '#b98cff'];
+    for (let i = 0; i < (xmas ? 70 : 160); i++) confetti.push({
+      x: Math.random() * W, y: -Math.random() * H, vx: (Math.random() - .5) * 3, vy: (xmas ? 1 : 2) + Math.random() * 3,
+      r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, c: cols[i % cols.length]
+    });
+    $('winTitle').textContent = xmas ? '🎄 Goodnight, Lily! 🎄' : '🎉 You Win! 🎉';
+    $('winText').textContent = xmas ? 'You made it to bed on Christmas Eve. Santa is on his way! 🎅' : 'Great running and jumping, Lily!';
+    $('nextBtn').style.display = xmas ? 'none' : '';
+    $('otherBtn').style.display = xmas ? '' : 'none';
+    setTimeout(() => { if (state !== 'won') return; winCard.classList.remove('hidden'); sel = 0; showSel(); }, xmas ? 4600 : 700);
+  }
+
+  // --- update ---
+  function update() {
+    t++;
+    pollPad();
+    if (padToast > 0) padToast--;
+    if (levelToast > 0 && state === 'play') levelToast--;
+    if (santa.on) { santa.x += santa.v; if (santa.x > W + 320) santa.on = false; }
+    if (state === 'play') {
+      const acc = .9, max = 6.5;
+      const goL = keys.left || pad.left, goR = keys.right || pad.right;
+      if (goL) { player.vx -= acc; player.face = -1; }
+      if (goR) { player.vx += acc; player.face = 1; }
+      if (!goL && !goR) player.vx *= .8;
+      player.vx = Math.max(-max, Math.min(max, player.vx));
+      // Jump if the button was pressed recently, or is held while landing
+      if (player.onGround) coyote = 8; else if (coyote > 0) coyote--;
+      if (jumpBuffer > 0) jumpBuffer--;
+      if ((jumpBuffer > 0 || keys.jump || (pad.jump && !padBlockJump)) && coyote > 0) {
+        player.vy = -15.5; player.onGround = false; coyote = 0; jumpBuffer = 0; sJump();
+      }
+      player.vy += .75;
+
+      const prevX = player.x;
+      player.x += player.vx;
+      player.y += player.vy;
+      if (player.x < 20) { player.x = 20; player.vx = 0; }
+
+      // ground
+      let floor = GROUND;
+      // obstacles: can stand on top, bump from sides
+      for (const o of obstacles) {
+        const left = o.x, right = o.x + o.w, top = GROUND - o.h;
+        const pl = player.x - player.w / 2 + 6, pr = player.x + player.w / 2 - 6;
+        if (pr > left && pl < right) {
+          if (player.y - player.vy <= top + 1 && player.vy >= 0) floor = Math.min(floor, top);
+          else if (player.y > top + 4) {
+            // side bump: gentle push back, no losing!
+            player.x = prevX < o.x ? left - player.w / 2 + 5 : right + player.w / 2 - 5;
+            if (Math.abs(player.vx) > 1.5) { sBump(); player.bump = 12; }
+            player.vx = 0;
+          }
+        }
+      }
+      if (player.y >= floor) { player.y = floor; player.vy = 0; player.onGround = true; }
+      else player.onGround = false;
+      if (player.bump > 0) player.bump--;
+
+      for (const s of starList) {
+        if (!s.got && Math.abs(s.x - player.x) < 40 && Math.abs(s.y - (player.y - player.h / 2)) < 50) { s.got = true; stars++; sStar(); }
+      }
+      if (player.x >= LEVEL_END) win();
+    }
+    cam += ((player.x - W * .35) - cam) * .12;
+    cam = Math.max(0, Math.min(cam, LEVELS[level].camEnd - W));
+    for (const c of confetti) { c.x += c.vx; c.y += c.vy; c.r += c.vr; if (c.y > H + 10) { c.y = -10; c.x = Math.random() * W; } }
+  }
+
+  // --- drawing helpers ---
+  function rr(x, y, w, h, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+  function circle(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+  function star(x, y, r, fill) {
+    ctx.fillStyle = fill; ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawBackground() {
+    if (level === 1) return drawXmasBg();
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#d9f4ff');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // sun
+    circle(W - 110, 90, 46, '#ffe066'); circle(W - 110, 90, 60, 'rgba(255,224,102,.3)');
+    // hills (parallax)
+    ctx.fillStyle = '#a6e3a1';
+    for (let i = -1; i < 8; i++) { const hx = i * 380 - (cam * .3) % 380; ctx.beginPath(); ctx.ellipse(hx + 190, GROUND + 30, 260, 150, 0, Math.PI, 0); ctx.fill(); }
+    // clouds
+    for (const c of clouds) {
+      const cx = ((c.x - cam * .5) % 3800 + 3800) % 3800 - 200;
+      ctx.save(); ctx.translate(cx, c.y); ctx.scale(c.s, c.s);
+      circle(0, 0, 30, '#fff'); circle(35, -12, 38, '#fff'); circle(72, 0, 30, '#fff'); rr(-10, 0, 95, 28, 14, '#fff');
+      ctx.restore();
+    }
+  }
+
+  function drawWorld() {
+    if (level === 1) return drawXmasWorld();
+    ctx.save(); ctx.translate(-cam, 0);
+    // ground
+    rr(-50, GROUND, LEVEL_END + 600, H - GROUND, 0, '#6cc04a');
+    rr(-50, GROUND, LEVEL_END + 600, 16, 0, '#83d65c');
+    ctx.fillStyle = '#5aa63c';
+    for (let x = 0; x < LEVEL_END + 500; x += 40) ctx.fillRect(x, GROUND + 30 + (x % 80 ? 10 : 0), 18, 6);
+    // flowers
+    for (const f of flowers) {
+      ctx.fillStyle = '#3f8f2c'; ctx.fillRect(f.x, GROUND - 14, 3, 14);
+      for (let i = 0; i < 5; i++) { const a = i * 1.256 + t * .01; circle(f.x + 1 + Math.cos(a) * 6, GROUND - 16 + Math.sin(a) * 6, 4.5, f.c); }
+      circle(f.x + 1, GROUND - 16, 3.5, '#fff6a8');
+    }
+    // obstacles
+    for (const o of obstacles) {
+      const top = GROUND - o.h;
+      if (o.kind === 'bush') {
+        circle(o.x + o.w * .25, top + o.h * .6, o.h * .45, '#2e9e4f');
+        circle(o.x + o.w * .75, top + o.h * .6, o.h * .45, '#2e9e4f');
+        circle(o.x + o.w * .5, top + o.h * .45, o.h * .55, '#36b55c');
+        circle(o.x + o.w * .35, top + o.h * .3, 5, '#ff6fa8'); circle(o.x + o.w * .7, top + o.h * .5, 5, '#ff6fa8');
+        rr(o.x, GROUND - 8, o.w, 8, 3, '#2e9e4f');
+      } else {
+        ctx.fillStyle = '#9aa3b5'; ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, GROUND, o.w / 2 + 4, o.h, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#b9c1d1'; ctx.beginPath(); ctx.ellipse(o.x + o.w * .38, GROUND - o.h * .55, o.w * .15, o.h * .18, -.4, 0, 6.28); ctx.fill();
+      }
+    }
+    // stars
+    for (const s of starList) if (!s.got) {
+      const bob = Math.sin(t * .08 + s.x) * 5;
+      star(s.x, s.y + bob, 18, '#ffd23f'); star(s.x, s.y + bob, 9, '#fff3a6');
+    }
+    // flag + castle-ish finish
+    const fx = LEVEL_END + 30;
+    rr(fx - 4, GROUND - 230, 8, 230, 4, '#8a5a3c');
+    const wave = Math.sin(t * .12) * 8;
+    ctx.fillStyle = '#ff4f9a'; ctx.beginPath(); ctx.moveTo(fx + 4, GROUND - 228); ctx.quadraticCurveTo(fx + 50, GROUND - 228 + wave, fx + 96, GROUND - 205); ctx.quadraticCurveTo(fx + 50, GROUND - 182 + wave, fx + 4, GROUND - 182); ctx.fill();
+    star(fx + 40, GROUND - 205, 11, '#fff');
+    circle(fx, GROUND - 236, 9, '#ffd23f');
+    ctx.fillStyle = '#d6337a'; ctx.font = '800 22px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('FINISH!', fx, GROUND + 50);
+
+    drawLily();
+    ctx.restore();
+  }
+
+  function drawLily() {
+    const p = player;
+    if (p.sleep) return; // she's tucked into bed (drawn with the bed)
+    const running = p.onGround && Math.abs(p.vx) > .5;
+    const step = running ? Math.sin(t * .45) : 0;
+    const squash = !p.onGround ? 1.06 : 1;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.bump) ctx.translate(Math.sin(p.bump * 2) * 3, 0);
+    ctx.scale(p.face, 1);
+    // shadow
+    ctx.save(); ctx.scale(1 / p.face, 1); ctx.fillStyle = 'rgba(0,0,0,.15)';
+    ctx.beginPath(); ctx.ellipse(0, GROUND - p.y + 2, 22, 6, 0, 0, 6.28); ctx.fill(); ctx.restore();
+    // legs
+    ctx.strokeStyle = '#ffcfa3'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-6, -16); ctx.lineTo(-6 + step * 9, -2 - (p.onGround ? 0 : 4)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -16); ctx.lineTo(6 - step * 9, -2 - (p.onGround ? 0 : 6)); ctx.stroke();
+    circle(-6 + step * 9, -1 - (p.onGround ? 0 : 4), 5, '#d6337a');
+    circle(6 - step * 9, -1 - (p.onGround ? 0 : 6), 5, '#d6337a');
+    // dress
+    ctx.save(); ctx.scale(1, squash);
+    ctx.fillStyle = '#ff6fa8'; ctx.beginPath(); ctx.moveTo(-10, -44); ctx.lineTo(10, -44); ctx.lineTo(19, -14); ctx.lineTo(-19, -14); ctx.closePath(); ctx.fill();
+    circle(-8, -22, 2.5, '#fff'); circle(4, -28, 2.5, '#fff'); circle(10, -19, 2.5, '#fff');
+    // arms
+    ctx.strokeStyle = '#ffcfa3'; ctx.lineWidth = 6;
+    const arm = p.onGround ? step * 8 : -14;
+    ctx.beginPath(); ctx.moveTo(-8, -40); ctx.lineTo(-16 - arm * .3, -28 + (p.onGround ? 0 : -14)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -40); ctx.lineTo(16 + arm * .3, -28 + (p.onGround ? 0 : -14)); ctx.stroke();
+    // head
+    circle(0, -58, 16, '#ffcfa3');
+    // hair
+    ctx.fillStyle = '#7a3e1d';
+    ctx.beginPath(); ctx.arc(0, -61, 17, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    const swish = Math.sin(t * .3) * (running ? 4 : 1);
+    ctx.beginPath(); ctx.ellipse(-17, -52 + swish * .3, 7, 13, .3 + swish * .03, 0, 6.28); ctx.fill();
+    if (level === 1) {
+      // Santa hat for Christmas Eve
+      ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(-17, -67); ctx.lineTo(15, -67);
+      ctx.quadraticCurveTo(4, -96, -22, -90 + Math.sin(t * .2) * 2); ctx.closePath(); ctx.fill();
+      circle(-22, -89 + Math.sin(t * .2) * 2, 5.5, '#fff'); rr(-19, -71, 37, 9, 4.5, '#fff');
+    } else {
+      // bow
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath(); ctx.moveTo(-6, -76); ctx.lineTo(-16, -82); ctx.lineTo(-16, -70); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-6, -76); ctx.lineTo(4, -82); ctx.lineTo(4, -70); ctx.closePath(); ctx.fill();
+      circle(-6, -76, 3.5, '#ffb703');
+    }
+    // face
+    circle(6, -59, 2.6, '#3a2a2a');
+    circle(13, -54, 3.5, 'rgba(255,110,150,.45)');
+    ctx.strokeStyle = '#3a2a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(6, -53, 4.5, .2, Math.PI * .8); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawHUD() {
+    // progress bar
+    const pct = Math.min(1, Math.max(0, (player.x - 80) / (LEVEL_END - 80)));
+    rr(W / 2 - 180, 18, 360, 22, 11, 'rgba(255,255,255,.75)');
+    rr(W / 2 - 176, 22, 352 * pct + 1, 14, 7, '#ff6fa8');
+    ctx.font = '22px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(LEVELS[level].goal, W / 2 + 186, 38);
+    ctx.fillText('👧', W / 2 - 176 + 352 * pct - 11, 64);
+    // stars count
+    rr(18, 14, 120, 40, 20, 'rgba(255,255,255,.8)');
+    star(42, 34, 13, '#ffd23f');
+    ctx.fillStyle = '#d6337a'; ctx.font = '800 24px "Baloo 2", sans-serif'; ctx.fillText(`× ${stars}`, 62, 43);
+  }
+
+  function drawConfetti() {
+    for (const c of confetti) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
+  }
+
+  function loop() {
+    update();
+    drawBackground();
+    drawWorld();
+    if (state !== 'start') drawHUD();
+    drawConfetti();
+    if (levelToast > 0 && state === 'play') {
+      ctx.globalAlpha = Math.min(1, levelToast / 30);
+      rr(W / 2 - 220, 80, 440, 54, 27, 'rgba(255,255,255,.92)');
+      ctx.fillStyle = level === 1 ? '#1f7a3f' : '#d6337a'; ctx.font = '800 28px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(LEVELS[level].toast, W / 2, 117);
+      ctx.globalAlpha = 1;
+    }
+    if (padToast > 0) {
+      ctx.globalAlpha = Math.min(1, padToast / 30);
+      rr(W / 2 - 170, H - 74, 340, 50, 25, 'rgba(255,255,255,.92)');
+      ctx.fillStyle = '#d6337a'; ctx.font = '800 26px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🎮 Controller ready!', W / 2, H - 40);
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(loop);
+  }
+  // ================= Level 2: Christmas Eve =================
+  const HX0 = 1150, HX1 = 3130, DIV = 2250, CEIL = GROUND - 330, DOOR_TOP = GROUND - 250, ROOF_TOP = 55;
+  const winsLiving = [{ x: 1250, y: 190, w: 150, h: 130 }, { x: 2050, y: 190, w: 140, h: 120 }];
+  const winsBed = [{ x: 2520, y: 170, w: 220, h: 160 }];
+  const santa = { x: -400, y: 90, v: 3, on: false };
+  const flakes = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6, s: .5 + Math.random() * 1.1, d: Math.random() * 6 }));
+  const skyStars = Array.from({ length: 70 }, () => ({ x: Math.random() * 1000, y: Math.random() * 280, r: Math.random() * 1.6 + .5, p: Math.random() * 6 }));
+  const xFlowers = [];
+  {
+    const fc = ['#ff6fa8', '#ffd23f', '#b98cff', '#ffffff', '#ff9f5a'];
+    let i = 0;
+    const add = (x0, x1, big) => { for (let x = x0; x < x1; x += 24) { xFlowers.push({ x: x + Math.random() * 8, h: 12 + Math.random() * 16, c: fc[i % 5], p: i % 3 === 0, s: big(x) ? 1.35 : 1 }); i++; } };
+    add(30, 1120, x => x > 930);       // the front yard, extra-big flower bed by the door
+    add(3150, 3420, () => true);       // the back garden
+  }
+
+  function flower(x, base, h, c, s = 1) {
+    ctx.fillStyle = '#3f8f2c'; ctx.fillRect(x - 1.5, base - h, 3, h);
+    for (let i = 0; i < 5; i++) { const a = i * 1.256 + t * .006; circle(x + Math.cos(a) * 6 * s, base - h + Math.sin(a) * 6 * s, 4.5 * s, c); }
+    circle(x, base - h, 3.5 * s, c === '#ffd23f' ? '#ff9f5a' : '#fff6a8');
+  }
+  function poinsettia(x, y, s = 1) {
+    ctx.fillStyle = '#2e7d32';
+    for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(x, y); ctx.rotate(i * 1.256 + .6); ctx.beginPath(); ctx.ellipse(0, -12 * s, 4 * s, 10 * s, 0, 0, 6.28); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = '#e63946';
+    for (let i = 0; i < 6; i++) { ctx.save(); ctx.translate(x, y); ctx.rotate(i * 1.047); ctx.beginPath(); ctx.ellipse(0, -9 * s, 4.5 * s, 9 * s, 0, 0, 6.28); ctx.fill(); ctx.restore(); }
+    circle(x, y, 3 * s, '#ffd23f');
+  }
+  function pine(x, base, s, lights) {
+    rr(x - 6 * s, base - 22 * s, 12 * s, 22 * s, 2, '#6b3a1e');
+    for (let i = 0; i < 3; i++) {
+      const w = (60 - i * 14) * s, y = base - (20 + i * 34) * s;
+      ctx.fillStyle = '#1f6b3a'; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x + w, y); ctx.lineTo(x, y - 52 * s); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - w * .5, y - 26 * s); ctx.lineTo(x + w * .5, y - 26 * s); ctx.lineTo(x, y - 52 * s); ctx.closePath(); ctx.fill();
+      if (lights) for (let j = 0; j < 4; j++) circle(x - w * .7 + j * w * .47, y - 6 * s, 3.5 * s, ['#ff4d4d', '#ffd23f', '#4dd2ff', '#5be37a'][(j + i + (t / 25 | 0)) % 4]);
+    }
+  }
+  function drawSanta(x, y) {
+    ctx.save(); ctx.translate(x, y);
+    for (let i = 0; i < 2; i++) {
+      const bob = Math.sin(t * .25 + i * 1.5) * 4;
+      ctx.save(); ctx.translate(110 + i * 72, bob);
+      ctx.strokeStyle = '#6b4220'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const k = Math.sin(t * .4 + i) * 7;
+      [[-14, k], [-6, -k], [10, k], [16, -k]].forEach(([lx, o]) => { ctx.beginPath(); ctx.moveTo(lx, 4); ctx.lineTo(lx + o, 20); ctx.stroke(); });
+      rr(-22, -10, 46, 18, 9, '#8b5a2b');
+      rr(16, -24, 10, 18, 4, '#8b5a2b');
+      circle(27, -24, 9, '#8b5a2b');
+      ctx.strokeStyle = '#d9b38c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(23, -31); ctx.lineTo(19, -43); ctx.moveTo(21, -38); ctx.lineTo(14, -41); ctx.moveTo(29, -31); ctx.lineTo(33, -43); ctx.moveTo(31, -38); ctx.lineTo(38, -40); ctx.stroke();
+      circle(31, -27, 1.8, '#000');
+      circle(36, -22, 4, i === 1 ? (Math.sin(t * .2) > 0 ? '#ff2030' : '#ff8090') : '#3a2414'); // Rudolph leads the way!
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(30, -26); ctx.lineTo(95, -6); ctx.lineTo(165, -6); ctx.stroke();
+    circle(-30, -28, 15, '#7a4a2a'); star(-30, -30, 6, '#ffd23f');
+    circle(0, -30, 13, '#d62828');
+    circle(0, -47, 9, '#ffcfa3');
+    circle(0, -41, 7.5, '#fff');
+    ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(-9, -51); ctx.lineTo(9, -51); ctx.lineTo(-4, -67); ctx.closePath(); ctx.fill();
+    circle(-5, -67, 3.5, '#fff'); rr(-10, -54, 20, 5, 2.5, '#fff');
+    circle(4, -48, 1.6, '#000');
+    ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(-50, -22); ctx.lineTo(40, -22); ctx.quadraticCurveTo(54, -22, 48, 0); ctx.lineTo(-40, 0); ctx.quadraticCurveTo(-58, -4, -50, -22); ctx.fill();
+    rr(-46, -14, 86, 4, 2, '#ffd23f');
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-50, 11); ctx.lineTo(46, 11); ctx.quadraticCurveTo(62, 11, 58, -2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-30, 11); ctx.moveTo(25, 0); ctx.lineTo(25, 11); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawXmasBg() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0b1640'); g.addColorStop(.7, '#2c4a8c'); g.addColorStop(1, '#5b7cc4');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (const s of skyStars) {
+      ctx.globalAlpha = .45 + .55 * Math.abs(Math.sin(t * .03 + s.p));
+      circle(((s.x - cam * .08) % 1000 + 1000) % 1000 - 20, s.y, s.r, '#fff');
+    }
+    ctx.globalAlpha = 1;
+    circle(W - 130, 85, 60, 'rgba(255,246,213,.15)');
+    circle(W - 130, 85, 38, '#fff6d5');
+    circle(W - 142, 76, 7, '#efe3bb'); circle(W - 118, 98, 5, '#efe3bb'); circle(W - 120, 72, 4, '#efe3bb');
+    // Santa sometimes zooms across the sky
+    if (!santa.on && state === 'play' && t % 1100 === 400) { santa.x = -280; santa.y = 95; santa.v = 3; santa.on = true; }
+    if (santa.on) drawSanta(santa.x, santa.y);
+    // snowy hills with little trees
+    for (let i = -1; i < 8; i++) {
+      const hx = i * 380 - (cam * .3) % 380;
+      ctx.fillStyle = '#c9d8f0'; ctx.beginPath(); ctx.ellipse(hx + 190, GROUND + 30, 260, 150, 0, Math.PI, 0); ctx.fill();
+      pine(hx + 120, GROUND - 95, .45, false);
+    }
+    // falling snow (behind the house, so it shows through the windows)
+    for (const f of flakes) {
+      f.y += f.s; f.x += Math.sin(t * .02 + f.d) * .4;
+      if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
+      circle(f.x, f.y, f.r, 'rgba(255,255,255,.9)');
+    }
+  }
+
+  function wall(x0, x1, color, wins) {
+    ctx.beginPath(); ctx.rect(x0, CEIL, x1 - x0, GROUND - CEIL);
+    for (const w of wins) ctx.rect(w.x, w.y, w.w, w.h);
+    ctx.fillStyle = color; ctx.fill('evenodd');
+  }
+  function windowFrame(w, curtain) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.strokeRect(w.x, w.y, w.w, w.h);
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(w.x + w.w / 2, w.y); ctx.lineTo(w.x + w.w / 2, w.y + w.h); ctx.moveTo(w.x, w.y + w.h / 2); ctx.lineTo(w.x + w.w, w.y + w.h / 2); ctx.stroke();
+    ctx.fillStyle = curtain;
+    // curtains
+    ctx.beginPath(); ctx.moveTo(w.x - 26, w.y - 14); ctx.lineTo(w.x + 14, w.y - 14);
+    ctx.quadraticCurveTo(w.x - 2, w.y + w.h * .5, w.x + 8, w.y + w.h + 8); ctx.lineTo(w.x - 26, w.y + w.h + 8); ctx.closePath(); ctx.fill();
+    const r = w.x + w.w;
+    ctx.beginPath(); ctx.moveTo(r + 26, w.y - 14); ctx.lineTo(r - 14, w.y - 14);
+    ctx.quadraticCurveTo(r + 2, w.y + w.h * .5, r - 8, w.y + w.h + 8); ctx.lineTo(r + 26, w.y + w.h + 8); ctx.closePath(); ctx.fill();
+    rr(w.x - 30, w.y - 20, w.w + 60, 10, 5, '#8a5a3c');
+    rr(w.x - 12, w.y + w.h, w.w + 24, 10, 4, '#fff');
+    // flower pots on the windowsill
+    const n = Math.max(2, Math.round(w.w / 55));
+    for (let i = 0; i < n; i++) {
+      const fx = w.x + 18 + i * (w.w - 36) / (n - 1);
+      flower(fx, w.y + w.h - 10, 14, ['#ff6fa8', '#ffd23f', '#b98cff', '#e63946'][i % 4], .9);
+      rr(fx - 9, w.y + w.h - 14, 18, 14, 3, '#d97b4f');
+    }
+  }
+
+  function drawHouse() {
+    const rx0 = HX0 - 70, rx1 = HX1 + 70;
+    // chimney + smoke
+    for (let i = 0; i < 4; i++) {
+      const p = (t * .6 + i * 40) % 160;
+      ctx.globalAlpha = Math.max(0, .5 - p / 320);
+      circle(1735 + Math.sin((t + i * 50) * .03) * 10, 20 - p * .6, 10 + p * .08, '#dfe6f5');
+    }
+    ctx.globalAlpha = 1;
+    rr(1700, 12, 70, 70, 4, '#a0453a'); rr(1692, 6, 86, 14, 6, '#fff');
+    // roof
+    ctx.fillStyle = '#b5303a'; ctx.beginPath();
+    ctx.moveTo(rx0, CEIL); ctx.lineTo(HX0 + 100, ROOF_TOP); ctx.lineTo(HX1 - 100, ROOF_TOP); ctx.lineTo(rx1, CEIL); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 2;
+    for (let y = ROOF_TOP + 16; y < CEIL; y += 16) {
+      const f = (y - ROOF_TOP) / (CEIL - ROOF_TOP);
+      ctx.beginPath(); ctx.moveTo(HX0 + 100 - f * 170, y); ctx.lineTo(HX1 - 100 + f * 170, y); ctx.stroke();
+    }
+    // snow on the roof
+    ctx.fillStyle = '#fff'; ctx.beginPath();
+    ctx.moveTo(HX0 + 80, ROOF_TOP + 14); ctx.lineTo(HX0 + 100, ROOF_TOP - 6); ctx.lineTo(HX1 - 100, ROOF_TOP - 6); ctx.lineTo(HX1 - 80, ROOF_TOP + 14);
+    for (let x = HX1 - 80; x > HX0 + 80; x -= 40) ctx.quadraticCurveTo(x - 20, ROOF_TOP + 28, x - 40, ROOF_TOP + 14);
+    ctx.closePath(); ctx.fill();
+    // big wreath on the roof
+    ctx.strokeStyle = '#1f7a3f'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc((HX0 + HX1) / 2, 88, 18, 0, 6.28); ctx.stroke();
+    for (let i = 0; i < 6; i++) circle((HX0 + HX1) / 2 + Math.cos(i) * 18, 88 + Math.sin(i) * 18, 3, '#e63946');
+    // interior walls (windows are holes, so the snowy night shows through)
+    wall(HX0, DIV, '#f7d9ae', winsLiving);
+    wall(DIV, HX1, '#e2d4fb', winsBed);
+    rr(HX0, GROUND - 90, DIV - HX0, 90, 0, '#e8b98a'); rr(HX0, GROUND - 96, DIV - HX0, 8, 0, '#fff4e6');
+    rr(DIV, GROUND - 90, HX1 - DIV, 90, 0, '#cdb8f3'); rr(DIV, GROUND - 96, HX1 - DIV, 8, 0, '#f6f0ff');
+    // hearts on Lily's bedroom wall
+    for (const [hx, hy] of [[2340, 200], [2420, 260], [2800, 180], [2900, 250], [3000, 190], [2340, 320]]) {
+      ctx.fillStyle = '#f7a8d0'; ctx.beginPath(); ctx.moveTo(hx, hy + 6);
+      ctx.bezierCurveTo(hx - 14, hy - 6, hx - 6, hy - 16, hx, hy - 7); ctx.bezierCurveTo(hx + 6, hy - 16, hx + 14, hy - 6, hx, hy + 6); ctx.fill();
+    }
+    winsLiving.forEach(w => windowFrame(w, '#c1121f'));
+    winsBed.forEach(w => windowFrame(w, '#ff8fc0'));
+    // fairy lights across the bedroom ceiling
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let x = DIV + 20; x <= HX1 - 20; x += 10) ctx.lineTo(x, CEIL + 16 + Math.sin(x * .04) * 8);
+    ctx.stroke();
+    for (let x = DIV + 30; x < HX1 - 20; x += 40) {
+      ctx.globalAlpha = .6 + .4 * Math.sin(t * .08 + x);
+      circle(x, CEIL + 20 + Math.sin(x * .04) * 8, 4.5, '#fff3b0');
+    }
+    ctx.globalAlpha = 1;
+    // wooden floor
+    rr(HX0, GROUND, HX1 - HX0, H - GROUND, 0, '#b9804f');
+    ctx.fillStyle = '#a36d40';
+    for (let x = HX0; x < HX1; x += 90) ctx.fillRect(x, GROUND + ((x / 90) % 2 ? 30 : 60), 3, 30);
+    ctx.fillRect(HX0, GROUND + 30, HX1 - HX0, 2); ctx.fillRect(HX0, GROUND + 60, HX1 - HX0, 2);
+
+    // ---- living room ----
+    // side table with a big vase of flowers by the door
+    rr(1190, GROUND - 62, 56, 8, 3, '#8a5a3c'); rr(1196, GROUND - 56, 6, 56, 2, '#8a5a3c'); rr(1234, GROUND - 56, 6, 56, 2, '#8a5a3c');
+    for (let i = 0; i < 5; i++) flower(1206 + i * 6, GROUND - 82, 26 + (i % 2) * 12, ['#ff6fa8', '#ffd23f', '#e63946', '#b98cff', '#fff'][i]);
+    rr(1204, GROUND - 90, 30, 30, 10, '#4dabf7');
+    // fireplace with stockings
+    rr(1460, GROUND - 150, 200, 150, 6, '#b5523b');
+    ctx.fillStyle = 'rgba(0,0,0,.15)';
+    for (let y = GROUND - 140; y < GROUND; y += 18) for (let x = 1460 + ((y / 18) % 2 ? 0 : 20); x < 1650; x += 40) ctx.fillRect(x, y, 36, 2);
+    rr(1500, GROUND - 100, 120, 100, [50, 50, 0, 0], '#2a1410');
+    rr(1515, GROUND - 14, 90, 12, 6, '#6b3a1e');
+    for (let i = 0; i < 3; i++) {
+      const fh = 40 + Math.sin(t * .3 + i * 2) * 10;
+      ctx.fillStyle = '#ff7b00'; ctx.beginPath(); ctx.ellipse(1535 + i * 25, GROUND - 14 - fh / 2, 14, fh / 2, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(1535 + i * 25, GROUND - 14 - fh / 3, 7, fh / 3, 0, 0, 6.28); ctx.fill();
+    }
+    rr(1448, GROUND - 162, 224, 16, 5, '#f2e3c9');
+    for (const [sx, name, c] of [[1478, 'Lily', '#d62828'], [1600, '', '#1f7a3f']]) {
+      rr(sx, GROUND - 146, 22, 40, 6, c); rr(sx, GROUND - 120, 36, 16, 8, c); rr(sx - 3, GROUND - 150, 28, 11, 4, '#fff');
+      if (name) { ctx.fillStyle = c; ctx.font = '800 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(name, sx + 11, GROUND - 141); }
+    }
+    for (let i = 0; i < 3; i++) flower(1552 + i * 8, GROUND - 178, 18 + (i % 2) * 8, ['#e63946', '#fff', '#e63946'][i], .8);
+    rr(1550, GROUND - 186, 24, 24, 8, '#ffd23f');
+    for (const cx of [1466, 1652]) { rr(cx - 4, GROUND - 190, 8, 28, 2, '#fff'); ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.ellipse(cx, GROUND - 196 + Math.sin(t * .4 + cx) , 3, 6, 0, 0, 6.28); ctx.fill(); }
+    // poinsettia pot
+    rr(1680, GROUND - 30, 34, 30, 5, '#d97b4f'); poinsettia(1697, GROUND - 42, 1.4);
+    // the Christmas tree!
+    const tx = 1840;
+    rr(tx - 10, GROUND - 34, 20, 34, 3, '#6b3a1e');
+    for (let i = 0; i < 4; i++) {
+      const w = 90 - i * 18, y = GROUND - 30 - i * 55;
+      ctx.fillStyle = i % 2 ? '#2a9450' : '#1f7a3f';
+      ctx.beginPath(); ctx.moveTo(tx - w, y); ctx.lineTo(tx + w, y); ctx.lineTo(tx, y - 90); ctx.closePath(); ctx.fill();
+      for (let j = 0; j < 5; j++) {
+        const ox = tx - w * .75 + j * w * .375;
+        circle(ox, y - 10 - (j % 2) * 12, 5, ['#ff4d4d', '#ffd23f', '#4dd2ff', '#ff7ad9', '#ffffff'][(j + i + (t / 18 | 0)) % 5]);
+      }
+    }
+    ctx.save(); ctx.translate(tx, GROUND - 285); ctx.rotate(Math.sin(t * .05) * .15);
+    circle(0, 0, 22, 'rgba(255,224,102,.3)'); star(0, 0, 18, '#ffd23f'); ctx.restore();
+    for (const [gx, gw, gc] of [[tx - 70, 34, '#e63946'], [tx - 30, 26, '#ffd23f'], [tx + 30, 38, '#4dabf7']]) {
+      rr(gx, GROUND - gw * .8, gw, gw * .8, 3, gc); rr(gx + gw / 2 - 3, GROUND - gw * .8, 6, gw * .8, 0, '#fff'); circle(gx + gw / 2, GROUND - gw * .8 - 3, 5, '#fff');
+    }
+    // cozy couch under the window
+    rr(2040, GROUND - 112, 160, 50, 16, '#4a69c4');
+    rr(2035, GROUND - 76, 170, 46, 14, '#5a7bd8');
+    rr(2022, GROUND - 92, 28, 62, 12, '#4a69c4'); rr(2190, GROUND - 92, 28, 62, 12, '#4a69c4');
+    rr(2060, GROUND - 100, 34, 28, 10, '#ffd23f'); rr(2150, GROUND - 100, 34, 28, 10, '#e63946');
+    rr(2040, GROUND - 30, 8, 30, 2, '#6b3a1e'); rr(2192, GROUND - 30, 8, 30, 2, '#6b3a1e');
+    // flower pot by the bedroom door
+    rr(2216, GROUND - 28, 26, 28, 5, '#d97b4f');
+    for (let i = 0; i < 3; i++) flower(2222 + i * 7, GROUND - 26, 20 + (i % 2) * 10, ['#ff6fa8', '#b98cff', '#ffd23f'][i]);
+
+    // ---- Lily's bedroom ----
+    // toy shelf
+    rr(2310, GROUND - 120, 110, 8, 3, '#c08552'); rr(2310, GROUND - 70, 110, 8, 3, '#c08552');
+    rr(2320, GROUND - 146, 22, 26, 4, '#ff6fa8'); circle(2368, GROUND - 132, 12, '#4dabf7'); rr(2390, GROUND - 140, 20, 20, 3, '#ffd23f');
+    flower(2340, GROUND - 70, 16, '#ff6fa8', .9); flower(2395, GROUND - 70, 20, '#b98cff', .9);
+    // picture of a heart
+    rr(2850, 205, 76, 60, 6, '#c08552'); rr(2857, 212, 62, 46, 3, '#fff');
+    ctx.fillStyle = '#ff6fa8'; ctx.beginPath(); ctx.moveTo(2888, 248); ctx.bezierCurveTo(2868, 232, 2876, 216, 2888, 228); ctx.bezierCurveTo(2900, 216, 2908, 232, 2888, 248); ctx.fill();
+    drawBed();
+
+    // walls & doorways (drawn last so they frame the rooms)
+    rr(HX0 - 14, CEIL - 4, 28, DOOR_TOP - CEIL + 4, 0, '#c97b5a');
+    rr(HX0 - 18, DOOR_TOP - 6, 36, 12, 4, '#fff');
+    rr(DIV - 12, CEIL, 24, DOOR_TOP - CEIL, 0, '#f0e6d8');
+    rr(DIV - 16, DOOR_TOP - 6, 32, 12, 4, '#fff');
+    rr(HX1 - 14, CEIL - 4, 28, GROUND - CEIL + 4, 0, '#c97b5a');
+    // "Lily's Room" sign
+    rr(DIV + 30, DOOR_TOP - 60, 150, 40, 14, '#ff8fc0');
+    ctx.fillStyle = '#fff'; ctx.font = '800 22px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText("Lily's Room ♥", DIV + 105, DOOR_TOP - 32);
+    // open front door with a wreath
+    ctx.fillStyle = '#7a3e1d'; ctx.beginPath();
+    ctx.moveTo(HX0 - 14, DOOR_TOP + 4); ctx.lineTo(HX0 - 62, DOOR_TOP + 24); ctx.lineTo(HX0 - 62, GROUND - 6); ctx.lineTo(HX0 - 14, GROUND); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#1f7a3f'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(HX0 - 38, DOOR_TOP + 80, 11, 14, 0, 0, 6.28); ctx.stroke();
+    circle(HX0 - 38, DOOR_TOP + 68, 4, '#e63946');
+    circle(HX0 - 54, DOOR_TOP + 140, 3, '#ffd23f');
+  }
+
+  function drawBed() {
+    const bx = 2930;
+    rr(bx - 8, GROUND - 82, 18, 82, 8, '#c08552');                 // footboard
+    rr(3072, GROUND - 160, 30, 160, 12, '#c08552');                // headboard
+    circle(3087, GROUND - 130, 8, '#ff8fc0');
+    rr(bx, GROUND - 42, 160, 32, 8, '#c08552');                    // frame
+    rr(bx + 4, GROUND - 62, 140, 22, 8, '#fff');                   // mattress
+    rr(3020, GROUND - 80, 50, 22, 11, '#fff7fb');                  // pillow
+    if (player.sleep) {
+      // Lily all tucked in
+      circle(3040, GROUND - 84, 15, '#ffcfa3');
+      ctx.fillStyle = '#7a3e1d'; ctx.beginPath(); ctx.arc(3044, GROUND - 87, 16, -Math.PI * .1, Math.PI * .75); ctx.fill();
+      ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(3052, GROUND - 98); ctx.lineTo(3060, GROUND - 74); ctx.quadraticCurveTo(3080, GROUND - 90, 3072, GROUND - 106); ctx.closePath(); ctx.fill();
+      circle(3073, GROUND - 107, 5, '#fff');
+      ctx.strokeStyle = '#3a2a2a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(3032, GROUND - 86, 3.5, .2, Math.PI - .2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(3030, GROUND - 77, 3, .3, Math.PI - .3); ctx.stroke();
+      circle(3026, GROUND - 81, 3, 'rgba(255,110,150,.5)');
+      rr(bx + 4, GROUND - 80, 110, 38, 14, '#ff6fa8');             // blanket over her
+      ctx.fillStyle = '#ff6fa8'; ctx.beginPath(); ctx.ellipse(3010, GROUND - 70, 30, 14, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 24px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) {
+        const zt = (t * .5 + i * 30) % 90;
+        ctx.globalAlpha = 1 - zt / 90; ctx.fillStyle = '#5a4fcf';
+        ctx.fillText('z', 3010 - zt * .4, GROUND - 110 - zt);
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      rr(bx + 4, GROUND - 66, 90, 28, 10, '#ff6fa8');               // blanket folded back
+      rr(bx + 80, GROUND - 66, 16, 28, 8, '#ff9fcf');
+    }
+    for (const hx of [bx + 30, bx + 62]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx - 3, GROUND - 54, 3.5, 0, 6.28); ctx.arc(hx + 3, GROUND - 54, 3.5, 0, 6.28); ctx.fill(); }
+    // teddy bear at the foot of the bed
+    circle(bx + 20, GROUND - 74, 10, '#b07a4a'); circle(bx + 20, GROUND - 90, 8, '#b07a4a');
+    circle(bx + 14, GROUND - 96, 3.5, '#b07a4a'); circle(bx + 26, GROUND - 96, 3.5, '#b07a4a');
+    circle(bx + 23, GROUND - 89, 1.5, '#000'); circle(bx + 17, GROUND - 89, 1.5, '#000');
+    rr(bx + 6, GROUND - 46, 8, 6, 2, '#a06a3c');
+  }
+
+  function drawXmasObstacle(o) {
+    const top = GROUND - o.h, cx = o.x + o.w / 2;
+    if (o.kind === 'snowman') {
+      circle(cx, GROUND - 19, 21, '#fff'); circle(cx, GROUND - 50, 14, '#fff'); circle(cx, GROUND - 71, 10, '#fff');
+      circle(cx, GROUND - 52, 2, '#333'); circle(cx, GROUND - 44, 2, '#333');
+      circle(cx - 3, GROUND - 73, 1.7, '#000'); circle(cx + 4, GROUND - 73, 1.7, '#000');
+      ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(cx + 2, GROUND - 70); ctx.lineTo(cx + 14, GROUND - 68); ctx.lineTo(cx + 2, GROUND - 66); ctx.fill();
+      rr(cx - 12, GROUND - 63, 24, 6, 3, '#e63946'); rr(cx + 4, GROUND - 62, 6, 14, 3, '#e63946');
+      rr(cx - 11, GROUND - 84, 22, 4, 2, '#222'); rr(cx - 7, GROUND - 98, 14, 15, 2, '#222');
+      ctx.strokeStyle = '#6b3a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 13, GROUND - 52); ctx.lineTo(cx - 30, GROUND - 64); ctx.moveTo(cx + 13, GROUND - 52); ctx.lineTo(cx + 30, GROUND - 62); ctx.stroke();
+    } else if (o.kind === 'present') {
+      rr(o.x, top, o.w, o.h, 4, o.c);
+      rr(cx - 4, top, 8, o.h, 0, '#ffd23f'); rr(o.x, top + o.h / 2 - 4, o.w, 8, 0, '#ffd23f');
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath(); ctx.ellipse(cx - 8, top - 5, 9, 6, -.5, 0, 6.28); ctx.ellipse(cx + 8, top - 5, 9, 6, .5, 0, 6.28); ctx.fill();
+    } else if (o.kind === 'blocks') {
+      const b = o.h / 2;
+      [[o.x + 4, GROUND - b, '#e63946', 'A'], [o.x + 4 + b + 4, GROUND - b, '#4dabf7', 'B'], [o.x + 4 + b / 2 + 2, GROUND - b * 2, '#ffd23f', 'C']].forEach(([x, y, c, l]) => {
+        rr(x, y, b, b, 3, c); ctx.fillStyle = '#fff'; ctx.font = `800 ${b * .7}px "Baloo 2", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(l, x + b / 2, y + b * .78);
+      });
+    } else if (o.kind === 'toybox') {
+      circle(o.x + 16, top + 2, 10, '#ff6fa8'); circle(o.x + 38, top, 9, '#b07a4a'); circle(o.x + 33, top - 7, 3.5, '#b07a4a'); circle(o.x + 43, top - 7, 3.5, '#b07a4a');
+      rr(o.x, top + 4, o.w, o.h - 4, 5, '#8b7cf6'); rr(o.x - 3, top + 2, o.w + 6, 9, 4, '#6f5fe0');
+      star(cx, top + o.h / 2 + 6, 9, '#ffd23f');
+    }
+  }
+
+  function drawXmasWorld() {
+    ctx.save(); ctx.translate(-cam, 0);
+    // snowy ground
+    rr(-50, GROUND, 3600, H - GROUND, 0, '#e8f1ff');
+    rr(-50, GROUND, 3600, 10, 0, '#ffffff');
+    ctx.fillStyle = '#cfdcf2';
+    for (let x = 0; x < 3500; x += 70) { ctx.beginPath(); ctx.ellipse(x + 20, GROUND + 40 + (x % 140 ? 14 : 0), 22, 5, 0, 0, 6.28); ctx.fill(); }
+    pine(160, GROUND, 1, true);
+    pine(3300, GROUND, .9, true);
+    // lots of flowers around the house
+    for (const f of xFlowers) f.p ? poinsettia(f.x, GROUND - 8 - f.h * .5, f.s) : flower(f.x, GROUND + 3, f.h * f.s, f.c, f.s);
+    drawHouse();
+    for (const o of obstacles) drawXmasObstacle(o);
+    for (const s of starList) if (!s.got) {
+      const bob = Math.sin(t * .08 + s.x) * 5;
+      star(s.x, s.y + bob, 18, '#ffd23f'); star(s.x, s.y + bob, 9, '#fff3a6');
+    }
+    // roof eave with icicles and twinkly lights (in front of everything up top)
+    rr(HX0 - 80, CEIL - 8, HX1 - HX0 + 160, 14, 6, '#8a2430');
+    ctx.fillStyle = '#e6f4ff';
+    for (let x = HX0 - 70; x < HX1 + 70; x += 26) { ctx.beginPath(); ctx.moveTo(x, CEIL + 6); ctx.lineTo(x + 8, CEIL + 6); ctx.lineTo(x + 4, CEIL + 14 + (x * 7 % 13)); ctx.closePath(); ctx.fill(); }
+    let li = 0;
+    for (let x = HX0 - 64; x < HX1 + 70; x += 34, li++) {
+      const c = ['#ff4d4d', '#ffd23f', '#4dd2ff', '#5be37a', '#ff7ad9'][(li + (t / 20 | 0)) % 5];
+      ctx.globalAlpha = .35; circle(x, CEIL + 10, 9, c); ctx.globalAlpha = 1; circle(x, CEIL + 10, 5, c);
+    }
+    drawLily();
+    ctx.restore();
+  }
+
+  if (!ctx.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { this.rect(x, y, w, h); };
+  reset();
+  loop();
+})();
+</script>
+<script>
+  // Lets the game install to the home screen and play with no internet.
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
